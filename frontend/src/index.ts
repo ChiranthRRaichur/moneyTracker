@@ -27,6 +27,7 @@ interface Transaction {
   category: string;
   type: "income" | "expense";
   date: string;
+  payment_method?: string | null;
 }
 
 interface MonthSummary {
@@ -89,6 +90,7 @@ interface VoiceActionDraft {
   category?: string;
   type?: "income" | "expense";
   date?: string;
+  payment_method?: string | null;
   transaction_id?: number;
 }
 
@@ -146,15 +148,22 @@ const netBalanceEl = document.getElementById("net-balance") as HTMLHeadingElemen
 const netBalanceTrendEl = document.getElementById("net-balance-trend") as HTMLSpanElement;
 const totalIncomeEl = document.getElementById("total-income") as HTMLHeadingElement;
 const totalIncomeCountEl = document.getElementById("total-income-count") as HTMLSpanElement;
+const totalIncomePeriodEl = document.getElementById("total-income-period") as HTMLSpanElement;
 const totalExpensesEl = document.getElementById("total-expenses") as HTMLHeadingElement;
 const totalExpensesCountEl = document.getElementById("total-expenses-count") as HTMLSpanElement;
+const totalExpensesPeriodEl = document.getElementById("total-expenses-period") as HTMLSpanElement;
+const netBalancePeriodEl = document.getElementById("net-balance-period") as HTMLSpanElement;
 
 const transactionForm = document.getElementById("transaction-form") as HTMLFormElement;
+const btnSubmit = document.getElementById("btn-submit") as HTMLButtonElement;
 const txDescriptionInput = document.getElementById("tx-description") as HTMLInputElement;
+const txCategorySuggestion = document.getElementById("tx-category-suggestion") as HTMLSpanElement;
 const txAmountInput = document.getElementById("tx-amount") as HTMLInputElement;
 const txTypeSelect = document.getElementById("tx-type") as HTMLSelectElement;
 const txCategorySelect = document.getElementById("tx-category") as HTMLSelectElement;
+const txPaymentMethodSelect = document.getElementById("tx-payment-method") as HTMLSelectElement;
 const txDateInput = document.getElementById("tx-date") as HTMLInputElement;
+const btnDateToday = document.getElementById("btn-date-today") as HTMLButtonElement;
 
 const ledgerListEl = document.getElementById("ledger-list") as HTMLDivElement;
 const ledgerFilterBadge = document.getElementById("ledger-filter-badge") as HTMLSpanElement;
@@ -170,6 +179,7 @@ const editTxDescInput = document.getElementById("edit-tx-description") as HTMLIn
 const editTxAmountInput = document.getElementById("edit-tx-amount") as HTMLInputElement;
 const editTxTypeSelect = document.getElementById("edit-tx-type") as HTMLSelectElement;
 const editTxCatSelect = document.getElementById("edit-tx-category") as HTMLSelectElement;
+const editTxPaymentMethodSelect = document.getElementById("edit-tx-payment-method") as HTMLSelectElement;
 const editTxDateInput = document.getElementById("edit-tx-date") as HTMLInputElement;
 
 // Delete Modal DOM Elements
@@ -267,10 +277,70 @@ const btnPrevPage = document.getElementById("btn-prev-page") as HTMLButtonElemen
 const btnNextPage = document.getElementById("btn-next-page") as HTMLButtonElement;
 const pageIndicatorEl = document.getElementById("page-indicator") as HTMLSpanElement;
 
-// Helper to set current date in form
+const LAST_TRANSACTION_DATE_KEY = "aura_last_transaction_date";
+const LAST_PAYMENT_METHOD_KEY = "aura_last_payment_method";
+const LAST_TRANSACTION_TYPE_KEY = "aura_last_transaction_type";
+const LAST_TRANSACTION_CATEGORY_KEY = "aura_last_transaction_category";
+
+function formatLocalDate(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function inferCategory(description: string): string {
+  const text = ` ${description.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+  const matches = (terms: string[]) => terms.some(term => text.includes(` ${term} `));
+
+  if (matches(["salary", "paycheck", "pay cheque", "wages", "freelance income", "client payment", "pension"])) return "Salary";
+  if (matches(["rent", "landlord", "lease", "housing"])) return "Rent";
+  if (matches(["electricity", "electric bill", "water bill", "internet", "broadband", "wifi", "phone bill", "mobile bill", "gas bill", "utility", "utilities", "recharge"])) return "Utilities";
+  if (matches(["movie", "cinema", "netflix", "spotify", "disney plus", "prime video", "gaming", "game", "concert", "theatre", "theater", "subscription", "ott", "youtube premium"])) return "Entertainment";
+  if (matches(["groceries", "grocery", "supermarket", "restaurant", "cafe", "coffee", "tea", "breakfast", "lunch", "dinner", "snack", "meal", "food", "pizza", "burger", "biryani", "dosa", "idli", "swiggy", "zomato", "bakery", "milk", "vegetables", "fruits", "dining", "takeaway"])) return "Food";
+  if (matches(["shopping", "clothes", "clothing", "shoes", "apparel", "amazon", "flipkart", "mall", "travel", "flight", "hotel", "vacation", "trip"])) return "Leisure";
+  return "Other";
+}
+
+function updateCategorySuggestion(): void {
+  const description = txDescriptionInput.value.trim();
+  if (!description) {
+    txCategorySuggestion.textContent = "Category auto-detected as you type";
+    return;
+  }
+
+  const category = inferCategory(description);
+  txCategorySelect.value = category;
+  localStorage.setItem(LAST_TRANSACTION_CATEGORY_KEY, category);
+  txCategorySuggestion.textContent = `Auto: ${category}`;
+  txCategorySuggestion.title = "Suggested from the description. Change it in More details if needed.";
+
+  if (category === "Salary") {
+    txTypeSelect.value = "income";
+    localStorage.setItem(LAST_TRANSACTION_TYPE_KEY, "income");
+  } else if (txTypeSelect.value === "income" && txCategorySelect.value !== "Salary") {
+    txTypeSelect.value = "expense";
+    localStorage.setItem(LAST_TRANSACTION_TYPE_KEY, "expense");
+  }
+}
+
+// Keep the last-used date so transactions entered later can stay grouped on the right day.
 const setDefaultDate = () => {
-  const today = new Date().toISOString().split("T")[0];
-  txDateInput.value = today;
+  const savedDate = localStorage.getItem(LAST_TRANSACTION_DATE_KEY);
+  txDateInput.value = savedDate && /^\d{4}-\d{2}-\d{2}$/.test(savedDate)
+    ? savedDate
+    : formatLocalDate(new Date());
+  const savedPaymentMethod = localStorage.getItem(LAST_PAYMENT_METHOD_KEY);
+  if (savedPaymentMethod) txPaymentMethodSelect.value = savedPaymentMethod;
+  const savedType = localStorage.getItem(LAST_TRANSACTION_TYPE_KEY);
+  if (savedType === "income" || savedType === "expense") txTypeSelect.value = savedType;
+  const savedCategory = localStorage.getItem(LAST_TRANSACTION_CATEGORY_KEY);
+  if (savedCategory && Array.from(txCategorySelect.options).some(option => option.value === savedCategory)) {
+    txCategorySelect.value = savedCategory;
+  } else if (savedType === "income") {
+    txCategorySelect.value = "Salary";
+  }
+  updateCategorySuggestion();
 };
 
 // Helper to format ISO date (YYYY-MM-DD) into readable date (e.g. 01 Aug 2026)
@@ -612,7 +682,7 @@ async function loadTransactions() {
 }
 
 // Add a transaction
-async function createTransaction(tx: Transaction) {
+async function createTransaction(tx: Transaction): Promise<boolean> {
   try {
     const response = await fetch(`${BACKEND_URL}/api/transactions`, {
       method: "POST",
@@ -629,8 +699,10 @@ async function createTransaction(tx: Transaction) {
     await fetchMonthlyAnalytics(selectedYearMonth);
     updateUI();
     showNotification("Transaction logged successfully!", "success");
+    return true;
   } catch (error: any) {
     showNotification(error.message, "danger");
+    return false;
   }
 }
 
@@ -1180,7 +1252,7 @@ function renderWeeklySpendingChart() {
   for (let i = 6; i >= 0; i--) {
     const d = new Date();
     d.setDate(today.getDate() - i);
-    const dateStr = d.toISOString().split("T")[0];
+    const dateStr = formatLocalDate(d);
     const dayLabel = dayNames[d.getDay()];
 
     labels.push(`${dayLabel} ${d.getDate()}`);
@@ -1198,7 +1270,7 @@ function renderWeeklySpendingChart() {
   for (let i = 13; i >= 7; i--) {
     const d = new Date();
     d.setDate(today.getDate() - i);
-    const dateStr = d.toISOString().split("T")[0];
+    const dateStr = formatLocalDate(d);
 
     const dailySum = expenses
       .filter(t => t.date === dateStr)
@@ -1452,24 +1524,40 @@ function updateUI() {
   let expenses = 0;
   let incomeCount = 0;
   let expensesCount = 0;
+  const incomeDates: string[] = [];
+  const expenseDates: string[] = [];
 
   transactions.forEach(t => {
     if (t.type === "income") {
       income += t.amount;
       incomeCount++;
+      incomeDates.push(t.date);
     } else {
       expenses += t.amount;
       expensesCount++;
+      expenseDates.push(t.date);
     }
   });
 
   const balance = income - expenses;
+  const dateRangeLabel = (dates: string[]): string => {
+    if (dates.length === 0) return "No transactions yet";
+    const sortedDates = [...dates].sort();
+    const firstDate = formatDate(sortedDates[0]);
+    const lastDate = formatDate(sortedDates[sortedDates.length - 1]);
+    return firstDate === lastDate ? `Since ${firstDate}` : `${firstDate} – ${lastDate}`;
+  };
+  const allDates = [...incomeDates, ...expenseDates];
+
   netBalanceEl.innerText = `${balance < 0 ? "-" : ""}₹${Math.abs(balance).toFixed(2)}`;
   totalIncomeEl.innerText = `₹${income.toFixed(2)}`;
   totalExpensesEl.innerText = `₹${expenses.toFixed(2)}`;
 
   totalIncomeCountEl.innerText = `${incomeCount} items logged`;
   totalExpensesCountEl.innerText = `${expensesCount} items logged`;
+  netBalancePeriodEl.innerText = dateRangeLabel(allDates);
+  totalIncomePeriodEl.innerText = incomeCount > 0 ? dateRangeLabel(incomeDates) : "No income logged yet";
+  totalExpensesPeriodEl.innerText = expensesCount > 0 ? dateRangeLabel(expenseDates) : "No expenses logged yet";
 
   if (balance > 0) {
     netBalanceTrendEl.innerText = "🟢 Net Surplus";
@@ -1536,11 +1624,13 @@ function updateUI() {
     const amountPrefix = t.type === "income" ? "+" : "-";
     const tagClass = `tag-${t.category.toLowerCase().replace(/[^a-z0-9]/g, "")}`;
     const formattedDateStr = formatDate(t.date);
+    const paymentMethod = t.payment_method || "Not recorded";
 
     return `
       <div class="ledger-row" data-id="${t.id}">
         <span class="tx-desc-cell">${t.description}</span>
-        <span><span class="tag ${tagClass}">${t.category}</span></span>
+        <span class="tx-category-cell"><span class="tag ${tagClass}">${t.category}</span></span>
+        <span class="tx-payment-cell${t.payment_method ? "" : " not-recorded"}">${paymentMethod}</span>
         <span class="tx-date-cell">${formattedDateStr}</span>
         <span class="tx-amount-cell ${amountClass} text-right">${amountPrefix}₹${t.amount.toFixed(2)}</span>
         <span class="row-actions">
@@ -1580,6 +1670,7 @@ function openEditModal(tx: Transaction) {
   
   syncEditCategoryDropdown(tx.type);
   editTxCatSelect.value = tx.category;
+  editTxPaymentMethodSelect.value = tx.payment_method || "";
   editTxDateInput.value = tx.date;
 
   modalEditTx.style.display = "flex";
@@ -1696,7 +1787,30 @@ function showNotification(message: string, type: "success" | "danger") {
 // ==========================================
 // EVENT LISTENERS SETUP
 // ==========================================
-transactionForm.addEventListener("submit", (e) => {
+txDateInput.addEventListener("change", () => {
+  localStorage.setItem(LAST_TRANSACTION_DATE_KEY, txDateInput.value);
+});
+
+txDescriptionInput.addEventListener("input", updateCategorySuggestion);
+
+txPaymentMethodSelect.addEventListener("change", () => {
+  localStorage.setItem(LAST_PAYMENT_METHOD_KEY, txPaymentMethodSelect.value);
+});
+
+txTypeSelect.addEventListener("change", () => {
+  localStorage.setItem(LAST_TRANSACTION_TYPE_KEY, txTypeSelect.value);
+});
+
+txCategorySelect.addEventListener("change", () => {
+  localStorage.setItem(LAST_TRANSACTION_CATEGORY_KEY, txCategorySelect.value);
+});
+
+btnDateToday.addEventListener("click", () => {
+  txDateInput.value = formatLocalDate(new Date());
+  localStorage.setItem(LAST_TRANSACTION_DATE_KEY, txDateInput.value);
+});
+
+transactionForm.addEventListener("submit", async (e) => {
   e.preventDefault();
 
   const tx: Transaction = {
@@ -1704,7 +1818,8 @@ transactionForm.addEventListener("submit", (e) => {
     amount: parseFloat(txAmountInput.value),
     type: txTypeSelect.value as "income" | "expense",
     category: txCategorySelect.value,
-    date: txDateInput.value
+    date: txDateInput.value,
+    payment_method: txPaymentMethodSelect.value
   };
 
   if (!tx.description || isNaN(tx.amount) || tx.amount <= 0 || !tx.date) {
@@ -1712,10 +1827,17 @@ transactionForm.addEventListener("submit", (e) => {
     return;
   }
 
-  createTransaction(tx);
-  txDescriptionInput.value = "";
-  txAmountInput.value = "";
-  setDefaultDate();
+  btnSubmit.disabled = true;
+  try {
+    const created = await createTransaction(tx);
+    if (created) {
+      txDescriptionInput.value = "";
+      txAmountInput.value = "";
+      txDescriptionInput.focus();
+    }
+  } finally {
+    btnSubmit.disabled = false;
+  }
 });
 
 chatForm.addEventListener("submit", (e) => {
@@ -1873,7 +1995,8 @@ editTxForm.addEventListener("submit", (e) => {
     amount: parseFloat(editTxAmountInput.value),
     type: editTxTypeSelect.value as "income" | "expense",
     category: editTxCatSelect.value,
-    date: editTxDateInput.value
+    date: editTxDateInput.value,
+    payment_method: editTxPaymentMethodSelect.value || null
   };
 
   if (!updatedTx.description || isNaN(updatedTx.amount) || updatedTx.amount <= 0 || !updatedTx.date) {
@@ -2329,4 +2452,3 @@ if (document.readyState === "loading") {
 } else {
   init();
 }
-

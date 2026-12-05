@@ -12,7 +12,7 @@
   
   <!-- PWA Manifest & Mobile Capability -->
   <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#0b0d19">
+  <meta name="theme-color" content="#f5f4ef">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Aura Money">
@@ -53,6 +53,7 @@
           <span class="metric-label">Net Balance</span>
           <h2 class="metric-value" id="net-balance">₹0.00</h2>
           <span class="metric-trend" id="net-balance-trend">Ready to log</span>
+          <span class="metric-period" id="net-balance-period">No transactions yet</span>
         </div>
       </div>
       <div class="metric-card income-card">
@@ -61,6 +62,7 @@
           <span class="metric-label">Total Income</span>
           <h2 class="metric-value text-success" id="total-income">₹0.00</h2>
           <span class="metric-trend" id="total-income-count">0 items logged</span>
+          <span class="metric-period" id="total-income-period">No income logged yet</span>
         </div>
       </div>
       <div class="metric-card expense-card">
@@ -69,6 +71,7 @@
           <span class="metric-label">Total Expenses</span>
           <h2 class="metric-value text-danger" id="total-expenses">₹0.00</h2>
           <span class="metric-trend" id="total-expenses-count">0 items logged</span>
+          <span class="metric-period" id="total-expenses-period">No expenses logged yet</span>
         </div>
       </div>
     </section>
@@ -81,45 +84,63 @@
         <section class="card form-card">
           <h3 class="card-title">Log Transaction</h3>
           <form id="transaction-form" class="transaction-form">
-            <div class="form-row">
-              <div class="form-group flex-2">
+            <div class="quick-entry-row">
+              <div class="form-group quick-description">
                 <label for="tx-description">Description</label>
-                <input type="text" id="tx-description" placeholder="e.g., Weekly Groceries, Gas, Salary" required autocomplete="off">
+                <input type="text" id="tx-description" placeholder="What did you spend on?" required autocomplete="off" autofocus>
+                <span id="tx-category-suggestion" class="category-suggestion" aria-live="polite">Suggested category: Other</span>
               </div>
-              <div class="form-group flex-1">
+              <div class="form-group quick-amount">
                 <label for="tx-amount">Amount (₹)</label>
                 <input type="number" id="tx-amount" step="0.01" min="0.01" placeholder="0.00" required>
               </div>
-            </div>
-
-            <div class="form-row">
-              <div class="form-group">
-                <label for="tx-type">Type</label>
-                <select id="tx-type" required>
-                  <option value="expense">Expense</option>
-                  <option value="income">Income</option>
-                </select>
-              </div>
-              <div class="form-group">
-                <label for="tx-category">Category</label>
-                <select id="tx-category" required>
-                  <option value="Food">Food & Groceries</option>
-                  <option value="Salary">Salary & Income</option>
-                  <option value="Rent">Rent & Housing</option>
-                  <option value="Utilities">Utilities & Bills</option>
-                  <option value="Leisure">Leisure & Shopping</option>
-                  <option value="Entertainment">Entertainment</option>
+              <div class="form-group quick-payment">
+                <label for="tx-payment-method">Paid with <span class="optional-label">optional</span></label>
+                <select id="tx-payment-method">
+                  <option value="">Not set</option>
+                  <option value="UPI">UPI</option>
+                  <option value="Cash">Cash</option>
+                  <option value="Debit Card">Debit card</option>
+                  <option value="Credit Card">Credit card</option>
                   <option value="Other">Other</option>
                 </select>
               </div>
-              <div class="form-group">
-                <label for="tx-date">Date</label>
-                <input type="date" id="tx-date" required>
-              </div>
             </div>
 
+            <details class="transaction-details">
+              <summary>More details <span>Date, type & category</span></summary>
+              <div class="form-row">
+                <div class="form-group">
+                  <label for="tx-type">Type</label>
+                  <select id="tx-type" required>
+                    <option value="expense">Expense</option>
+                    <option value="income">Income</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="tx-category">Category</label>
+                  <select id="tx-category" required>
+                    <option value="Food">Food & Groceries</option>
+                    <option value="Salary">Salary & Income</option>
+                    <option value="Rent">Rent & Housing</option>
+                    <option value="Utilities">Utilities & Bills</option>
+                    <option value="Leisure">Leisure & Shopping</option>
+                    <option value="Entertainment">Entertainment</option>
+                    <option value="Other">Other</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <div class="date-label-row">
+                    <label for="tx-date">Date</label>
+                    <button type="button" class="btn-text" id="btn-date-today">Today</button>
+                  </div>
+                  <input type="date" id="tx-date" required>
+                </div>
+              </div>
+            </details>
+
             <button type="submit" class="btn btn-primary" id="btn-submit">
-              <span>Log Transaction</span>
+              <span>Add transaction</span>
             </button>
           </form>
         </section>
@@ -137,6 +158,7 @@
             <div class="ledger-header-row">
               <span>Details</span>
               <span>Category</span>
+              <span>Paid with</span>
               <span>Date</span>
               <span class="text-right">Amount</span>
               <span></span>
@@ -422,6 +444,17 @@
             </select>
           </div>
           <div class="form-group">
+            <label for="edit-tx-payment-method">Paid with</label>
+            <select id="edit-tx-payment-method">
+              <option value="">Not recorded</option>
+              <option value="UPI">UPI</option>
+              <option value="Cash">Cash</option>
+              <option value="Debit Card">Debit card</option>
+              <option value="Credit Card">Credit card</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="form-group">
             <label for="edit-tx-date">Date</label>
             <input type="date" id="edit-tx-date" required>
           </div>
@@ -529,4 +562,3 @@
   </div>
 </body>
 </html>
-

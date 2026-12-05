@@ -1,4 +1,5 @@
 import os
+import sqlite3
 import pytest
 from unittest.mock import MagicMock, patch
 
@@ -35,7 +36,8 @@ def test_crud_transactions():
         "amount": 75.50,
         "category": "Food",
         "type": "expense",
-        "date": "2026-07-26"
+        "date": "2026-07-26",
+        "payment_method": "UPI"
     }
     response = client.post("/api/transactions", json=payload)
     assert response.status_code == 201
@@ -45,6 +47,7 @@ def test_crud_transactions():
     assert data["category"] == payload["category"]
     assert data["type"] == payload["type"]
     assert data["date"] == payload["date"]
+    assert data["payment_method"] == payload["payment_method"]
     assert "id" in data
     tx_id = data["id"]
 
@@ -54,6 +57,7 @@ def test_crud_transactions():
     txs = response.json()
     assert len(txs) == 1
     assert txs[0]["id"] == tx_id
+    assert txs[0]["payment_method"] == "UPI"
 
     # 4. Try adding transaction with invalid data
     bad_payload = payload.copy()
@@ -82,7 +86,8 @@ def test_crud_transactions():
         "amount": 85.00,
         "category": "Food",
         "type": "expense",
-        "date": "2026-07-27"
+        "date": "2026-07-27",
+        "payment_method": "Credit Card"
     }
     put_response = client.put(f"/api/transactions/{tx_id}", json=update_payload)
     assert put_response.status_code == 200
@@ -90,7 +95,14 @@ def test_crud_transactions():
     assert updated_data["description"] == "Weekly Groceries & Snacks"
     assert updated_data["amount"] == 85.00
     assert updated_data["date"] == "2026-07-27"
+    assert updated_data["payment_method"] == "Credit Card"
     assert updated_data["id"] == tx_id
+
+    legacy_update_payload = update_payload.copy()
+    legacy_update_payload.pop("payment_method")
+    legacy_update = client.put(f"/api/transactions/{tx_id}", json=legacy_update_payload)
+    assert legacy_update.status_code == 200
+    assert legacy_update.json()["payment_method"] == "Credit Card"
 
     # 6. Try updating non-existent transaction
     bad_put = client.put("/api/transactions/9999", json=update_payload)
@@ -104,6 +116,52 @@ def test_crud_transactions():
     response = client.get("/api/transactions")
     assert response.status_code == 200
     assert response.json() == []
+
+def test_transaction_without_payment_method_remains_compatible():
+    response = client.post("/api/transactions", json={
+        "description": "Older client transaction",
+        "amount": 12.0,
+        "category": "Other",
+        "type": "expense",
+        "date": "2026-07-26"
+    })
+    assert response.status_code == 201
+    assert response.json()["payment_method"] is None
+
+    bad_payload = response.json()
+    bad_payload["payment_method"] = "Bank Transfer"
+    invalid_response = client.post("/api/transactions", json=bad_payload)
+    assert invalid_response.status_code == 400
+
+def test_init_db_migrates_existing_sqlite_transactions(tmp_path, monkeypatch):
+    legacy_db = tmp_path / "legacy_finance.db"
+    conn = sqlite3.connect(legacy_db)
+    conn.execute("""
+        CREATE TABLE transactions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            description TEXT NOT NULL,
+            amount REAL NOT NULL,
+            category TEXT NOT NULL,
+            type TEXT NOT NULL,
+            date TEXT NOT NULL
+        )
+    """)
+    conn.execute(
+        "INSERT INTO transactions (description, amount, category, type, date) VALUES (?, ?, ?, ?, ?)",
+        ("Legacy expense", 10.0, "Other", "expense", "2026-07-26")
+    )
+    conn.commit()
+    conn.close()
+
+    monkeypatch.setattr("main.DB_PATH", str(legacy_db))
+    init_db()
+
+    conn = sqlite3.connect(legacy_db)
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(transactions)").fetchall()}
+    payment_method = conn.execute("SELECT payment_method FROM transactions").fetchone()[0]
+    conn.close()
+    assert "payment_method" in columns
+    assert payment_method is None
 
     # 9. Try deleting non-existent transaction
     response = client.delete("/api/transactions/9999")
@@ -294,5 +352,3 @@ def test_voice_agent():
         })
         assert balance_res.status_code == 200
         assert "net balance is" in balance_res.json()["spoken_response"]
-
-

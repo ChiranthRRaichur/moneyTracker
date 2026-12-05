@@ -3,7 +3,7 @@ import sqlite3
 import re
 import calendar
 from datetime import datetime
-from typing import List, Optional
+from typing import List, Literal, Optional
 from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
@@ -55,6 +55,7 @@ class Transaction(BaseModel):
     category: str
     type: str  # "income" or "expense"
     date: str  # YYYY-MM-DD
+    payment_method: Optional[str] = None
 
 class ChatHistoryItem(BaseModel):
     role: str  # "user" or "assistant"
@@ -73,6 +74,8 @@ def validate_transaction_payload(tx: Transaction):
         raise HTTPException(status_code=400, detail="Transaction amount must be positive.")
     if not tx.category or not tx.category.strip():
         raise HTTPException(status_code=400, detail="Transaction category cannot be empty.")
+    if tx.payment_method is not None and tx.payment_method not in ["Cash", "UPI", "Credit Card", "Debit Card", "Other"]:
+        raise HTTPException(status_code=400, detail="Payment method must be Cash, UPI, Credit Card, Debit Card, or Other.")
     clean_date = tx.date.strip() if tx.date else ""
     if not clean_date or not DATE_REGEX.match(clean_date):
         raise HTTPException(status_code=400, detail="Transaction date must be in YYYY-MM-DD format.")
@@ -99,9 +102,11 @@ def init_db():
                 amount DOUBLE PRECISION NOT NULL,
                 category TEXT NOT NULL,
                 type TEXT NOT NULL,
-                date TEXT NOT NULL
+                date TEXT NOT NULL,
+                payment_method TEXT
             )
         """)
+        cursor.execute("ALTER TABLE transactions ADD COLUMN IF NOT EXISTS payment_method TEXT")
         conn.commit()
         conn.close()
     else:
@@ -118,9 +123,14 @@ def init_db():
                 amount REAL NOT NULL,
                 category TEXT NOT NULL,
                 type TEXT NOT NULL,
-                date TEXT NOT NULL
+                date TEXT NOT NULL,
+                payment_method TEXT
             )
         """)
+        cursor.execute("PRAGMA table_info(transactions)")
+        columns = {row[1] for row in cursor.fetchall()}
+        if "payment_method" not in columns:
+            cursor.execute("ALTER TABLE transactions ADD COLUMN payment_method TEXT")
         conn.commit()
         conn.close()
 
@@ -142,7 +152,7 @@ def get_db_connection():
 def get_transactions():
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT id, description, amount, category, type, date FROM transactions ORDER BY date DESC, id DESC")
+    cursor.execute("SELECT id, description, amount, category, type, date, payment_method FROM transactions ORDER BY date DESC, id DESC")
     rows = cursor.fetchall()
     conn.close()
     
@@ -153,7 +163,8 @@ def get_transactions():
             amount=row["amount"],
             category=row["category"],
             type=row["type"],
-            date=row["date"]
+            date=row["date"],
+            payment_method=row["payment_method"]
         ) for row in rows
     ]
 
@@ -165,14 +176,14 @@ def add_transaction(tx: Transaction):
     cursor = conn.cursor()
     if IS_POSTGRES:
         cursor.execute(
-            "INSERT INTO transactions (description, amount, category, type, date) VALUES (%s, %s, %s, %s, %s) RETURNING id",
-            (tx.description, tx.amount, tx.category, tx.type, tx.date)
+            "INSERT INTO transactions (description, amount, category, type, date, payment_method) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+            (tx.description, tx.amount, tx.category, tx.type, tx.date, tx.payment_method)
         )
         new_id = cursor.fetchone()["id"]
     else:
         cursor.execute(
-            "INSERT INTO transactions (description, amount, category, type, date) VALUES (?, ?, ?, ?, ?)",
-            (tx.description, tx.amount, tx.category, tx.type, tx.date)
+            "INSERT INTO transactions (description, amount, category, type, date, payment_method) VALUES (?, ?, ?, ?, ?, ?)",
+            (tx.description, tx.amount, tx.category, tx.type, tx.date, tx.payment_method)
         )
         new_id = cursor.lastrowid
     conn.commit()
@@ -188,21 +199,24 @@ def update_transaction(tx_id: int, tx: Transaction):
     conn = get_db_connection()
     cursor = conn.cursor()
     
-    select_query = "SELECT id FROM transactions WHERE id = %s" if IS_POSTGRES else "SELECT id FROM transactions WHERE id = ?"
+    select_query = "SELECT id, payment_method FROM transactions WHERE id = %s" if IS_POSTGRES else "SELECT id, payment_method FROM transactions WHERE id = ?"
     cursor.execute(select_query, (tx_id,))
-    if not cursor.fetchone():
+    existing_tx = cursor.fetchone()
+    if not existing_tx:
         conn.close()
         raise HTTPException(status_code=404, detail="Transaction not found.")
+    if tx.payment_method is None:
+        tx.payment_method = existing_tx["payment_method"]
         
     if IS_POSTGRES:
         cursor.execute(
-            "UPDATE transactions SET description = %s, amount = %s, category = %s, type = %s, date = %s WHERE id = %s",
-            (tx.description, tx.amount, tx.category, tx.type, tx.date, tx_id)
+            "UPDATE transactions SET description = %s, amount = %s, category = %s, type = %s, date = %s, payment_method = COALESCE(%s, payment_method) WHERE id = %s",
+            (tx.description, tx.amount, tx.category, tx.type, tx.date, tx.payment_method, tx_id)
         )
     else:
         cursor.execute(
-            "UPDATE transactions SET description = ?, amount = ?, category = ?, type = ?, date = ? WHERE id = ?",
-            (tx.description, tx.amount, tx.category, tx.type, tx.date, tx_id)
+            "UPDATE transactions SET description = ?, amount = ?, category = ?, type = ?, date = ?, payment_method = COALESCE(?, payment_method) WHERE id = ?",
+            (tx.description, tx.amount, tx.category, tx.type, tx.date, tx.payment_method, tx_id)
         )
     conn.commit()
     conn.close()
@@ -416,12 +430,12 @@ def get_financial_insights(req: Optional[InsightRequest] = None):
     # Fetch all transactions to form context
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT description, amount, category, type, date FROM transactions")
+    cursor.execute("SELECT description, amount, category, type, date, payment_method FROM transactions")
     rows = cursor.fetchall()
     conn.close()
     
     transactions_list = [
-        f"- {row['date']}: {row['type'].upper()} of ₹{row['amount']:.2f} for '{row['description']}' (Category: {row['category']})"
+        f"- {row['date']}: {row['type'].upper()} of ₹{row['amount']:.2f} for '{row['description']}' (Category: {row['category']}; Payment method: {row['payment_method'] or 'not recorded'})"
         for row in rows
     ]
     
@@ -542,6 +556,7 @@ class VoiceActionDraft(BaseModel):
     category: Optional[str] = None
     type: Optional[str] = "expense"
     date: Optional[str] = None
+    payment_method: Optional[Literal["Cash", "UPI", "Credit Card", "Debit Card", "Other"]] = None
     transaction_id: Optional[int] = None
 
 class VoiceAgentRequest(BaseModel):
@@ -560,7 +575,7 @@ class VoiceAgentResponse(BaseModel):
 def process_voice_command(req: VoiceAgentRequest):
     conn = get_db_connection()
     cursor = conn.cursor()
-    cursor.execute("SELECT id, description, amount, category, type, date FROM transactions ORDER BY date DESC, id DESC")
+    cursor.execute("SELECT id, description, amount, category, type, date, payment_method FROM transactions ORDER BY date DESC, id DESC")
     rows = cursor.fetchall()
     conn.close()
 
@@ -642,20 +657,20 @@ def process_voice_command(req: VoiceAgentRequest):
                 dt = pending.date or today_str
                 
                 if IS_POSTGRES:
-                    cur.execute("INSERT INTO transactions (description, amount, category, type, date) VALUES (%s, %s, %s, %s, %s) RETURNING id",
-                                (desc, amt, cat, ttype, dt))
+                    cur.execute("INSERT INTO transactions (description, amount, category, type, date, payment_method) VALUES (%s, %s, %s, %s, %s, %s) RETURNING id",
+                                (desc, amt, cat, ttype, dt, pending.payment_method))
                     new_id = cur.fetchone()["id"]
                 else:
-                    cur.execute("INSERT INTO transactions (description, amount, category, type, date) VALUES (?, ?, ?, ?, ?)",
-                                (desc, amt, cat, ttype, dt))
+                    cur.execute("INSERT INTO transactions (description, amount, category, type, date, payment_method) VALUES (?, ?, ?, ?, ?, ?)",
+                                (desc, amt, cat, ttype, dt, pending.payment_method))
                     new_id = cur.lastrowid
                 conn.commit()
                 conn.close()
 
                 new_balance = net_savings + (amt if ttype == "income" else -amt)
                 return VoiceAgentResponse(
-                    spoken_response=f"Confirmed! Logged ₹{amt:,.2f} for {desc} under {cat}. Your net balance is now ₹{new_balance:,.2f}.",
-                    action_taken={"type": "added", "id": new_id, "description": desc, "amount": amt, "category": cat, "date": dt},
+                    spoken_response=f"Confirmed! Logged ₹{amt:,.2f} for {desc} under {cat}{f' via {pending.payment_method}' if pending.payment_method else ''}. Your net balance is now ₹{new_balance:,.2f}.",
+                    action_taken={"type": "added", "id": new_id, "description": desc, "amount": amt, "category": cat, "date": dt, "payment_method": pending.payment_method},
                     pending_action=None,
                     should_refresh_data=True
                 )
@@ -679,11 +694,11 @@ def process_voice_command(req: VoiceAgentRequest):
                 ttype = pending.type or "expense"
                 dt = pending.date or today_str
                 if IS_POSTGRES:
-                    cur.execute("UPDATE transactions SET description = %s, amount = %s, category = %s, type = %s, date = %s WHERE id = %s",
-                                (desc, amt, cat, ttype, dt, tx_id))
+                    cur.execute("UPDATE transactions SET description = %s, amount = %s, category = %s, type = %s, date = %s, payment_method = COALESCE(%s, payment_method) WHERE id = %s",
+                                (desc, amt, cat, ttype, dt, pending.payment_method, tx_id))
                 else:
-                    cur.execute("UPDATE transactions SET description = ?, amount = ?, category = ?, type = ?, date = ? WHERE id = ?",
-                                (desc, amt, cat, ttype, dt, tx_id))
+                    cur.execute("UPDATE transactions SET description = ?, amount = ?, category = ?, type = ?, date = ?, payment_method = COALESCE(?, payment_method) WHERE id = ?",
+                                (desc, amt, cat, ttype, dt, pending.payment_method, tx_id))
                 conn.commit()
                 conn.close()
                 return VoiceAgentResponse(
@@ -744,7 +759,7 @@ def process_voice_command(req: VoiceAgentRequest):
                 client = genai.Client(api_key=api_key)
 
             transactions_context = "\n".join([
-                f"- ID {r['id']}: {r['date']} | {r['type'].upper()} | ₹{r['amount']} | '{r['description']}' ({r['category']})"
+                f"- ID {r['id']}: {r['date']} | {r['type'].upper()} | ₹{r['amount']} | '{r['description']}' ({r['category']}; paid with {r['payment_method'] or 'not recorded'})"
                 for r in rows[:25]
             ])
 
@@ -773,6 +788,7 @@ Output Schema (MUST return JSON ONLY without markdown backticks):
     "category": "Food" | "Salary" | "Rent" | "Utilities" | "Leisure" | "Entertainment" | "Other",
     "type": "expense" | "income",
     "date": "YYYY-MM-DD",
+    "payment_method": "Cash" | "UPI" | "Credit Card" | "Debit Card" | "Other" | null,
     "transaction_id": number or null
   }} or null,
   "spoken_response": "1-2 concise sentences for text-to-speech voice output"
@@ -784,8 +800,9 @@ Rules:
 2. When user wants to log/add an expense or income:
    - Set intent to "draft_add".
    - Infer the category intelligently.
+   - Set payment_method only when the user mentions it; otherwise use null.
    - Default date to {today_str} if not mentioned.
-   - spoken_response MUST ask for confirmation: "I will log an expense of ₹[amount] for [description] under [category] for today. Shall I confirm this?"
+   - Ask for confirmation and accurately mention the date and payment method when provided.
 3. When user asks for the highest point / peak day / highest expense:
    - Set intent to "query_answer".
    - Answer directly referencing Day {peak_day_num} ({peak_date}) and the ₹{peak_amount:.2f} spent.
@@ -821,6 +838,7 @@ Rules:
                                 category=draft_data.get("category", "Other"),
                                 type=draft_data.get("type", "expense"),
                                 date=draft_data.get("date", today_str),
+                                payment_method=draft_data.get("payment_method"),
                                 transaction_id=draft_data.get("transaction_id")
                             )
 
@@ -1042,6 +1060,3 @@ if __name__ == "__main__":
     import uvicorn
     port = int(os.environ.get("PORT", 8083))
     uvicorn.run("main:app", host="0.0.0.0", port=port, reload=True)
-
-
-
