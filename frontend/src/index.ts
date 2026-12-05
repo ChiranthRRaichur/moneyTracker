@@ -1585,8 +1585,13 @@ function updateUI() {
     displayedTransactions = displayedTransactions.filter(t => t.description.toLocaleLowerCase().includes(query));
   }
 
+  const hasLedgerFilters = Boolean(filteredMonth || filteredCategory || ledgerSearchQuery);
+  if (hasLedgerFilters) {
+    displayedTransactions = [...displayedTransactions].sort((a, b) => b.amount - a.amount);
+  }
+
   // Update Ledger Filter Indicator
-  if (filteredMonth || filteredCategory || ledgerSearchQuery) {
+  if (hasLedgerFilters) {
     ledgerFilterBadge.style.display = "inline-flex";
     let filterText = "Filtered: ";
     if (filteredMonth) filterText += formatMonthYear(filteredMonth);
@@ -1615,10 +1620,9 @@ function updateUI() {
   }
 
   if (displayedTransactions.length === 0) {
-    const hasFilters = filteredMonth || filteredCategory || ledgerSearchQuery;
     ledgerListEl.innerHTML = `
       <div class="ledger-empty">
-        <p>${hasFilters ? "No transactions found matching your search and filters." : "No transactions logged yet. Add one above to get started!"}</p>
+        <p>${hasLedgerFilters ? "No transactions found matching your search and filters." : "No transactions logged yet. Add one above to get started!"}</p>
       </div>
     `;
     return;
@@ -1643,7 +1647,7 @@ function updateUI() {
         <span class="tx-amount-cell ${amountClass} text-right">${amountPrefix}₹${t.amount.toFixed(2)}</span>
         <span class="row-actions">
           <button type="button" class="btn-action-icon btn-edit" data-id="${t.id}" title="Edit transaction">✎</button>
-          <button type="button" class="btn-action-icon btn-delete" data-id="${t.id}" title="Delete transaction">×</button>
+          <button type="button" class="btn-action-icon btn-delete" data-id="${t.id}" title="Delete transaction" aria-label="Delete transaction">×</button>
         </span>
       </div>
     `;

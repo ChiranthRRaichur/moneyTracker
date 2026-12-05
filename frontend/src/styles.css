@@ -465,7 +465,8 @@ select option {
 
 .ledger-header-row {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1.2fr 68px;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 1fr) 56px;
+  gap: 0.35rem;
   padding: 0.75rem 1rem;
   font-size: 0.8rem;
   font-weight: 700;
@@ -484,7 +485,8 @@ select option {
 
 .ledger-row {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1.2fr 68px;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 1fr) 56px;
+  gap: 0.35rem;
   padding: 0.85rem 1rem;
   align-items: center;
   border-bottom: 1px solid rgba(255, 255, 255, 0.03);
@@ -496,6 +498,10 @@ select option {
 }
 
 .tx-desc-cell {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-weight: 500;
   color: var(--text-primary);
 }
@@ -521,11 +527,13 @@ select option {
 .tx-date-cell {
   font-size: 0.85rem;
   color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 .tx-amount-cell {
   font-weight: 600;
   font-family: var(--font-title);
+  white-space: nowrap;
 }
 
 .text-right {
@@ -565,6 +573,8 @@ select option {
 
 .btn-delete {
   font-size: 1.1rem;
+  background: #fae9e5;
+  color: var(--accent-danger);
 }
 
 .btn-delete:hover {
@@ -872,93 +882,6 @@ select option {
 }
 
 /* Responsive adjust */
-@media (max-width: 768px) {
-  .app-container {
-    padding: 1rem 0.75rem;
-  }
-  
-  .logo {
-    font-size: 1.6rem;
-  }
-  
-  .metrics-grid {
-    grid-template-columns: 1fr;
-    gap: 1rem;
-  }
-  
-  .ledger-header-row {
-    display: none; /* Hide standard header row on mobile viewports */
-  }
-
-  .ledger-row {
-    display: grid;
-    grid-template-columns: 1fr auto auto;
-    grid-template-areas:
-      "desc desc amount"
-      "tag date delete";
-    row-gap: 0.6rem;
-    column-gap: 0.5rem;
-    padding: 0.85rem 0.75rem;
-    margin-bottom: 0.5rem;
-    background: rgba(255, 255, 255, 0.025);
-    border: 1px solid rgba(255, 255, 255, 0.05);
-    border-radius: var(--radius-sm);
-    align-items: center;
-  }
-
-  .ledger-row .tx-desc-cell {
-    grid-area: desc;
-    font-size: 0.95rem;
-    font-weight: 600;
-    color: var(--text-primary);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .ledger-row .tx-amount-cell {
-    grid-area: amount;
-    font-size: 1rem;
-    font-weight: 700;
-    text-align: right;
-    justify-self: end;
-  }
-
-  .ledger-row span:nth-child(2) {
-    grid-area: tag;
-  }
-
-  .ledger-row .tx-date-cell {
-    display: inline-block !important; /* Date ALWAYS visible on mobile */
-    grid-area: date;
-    font-size: 0.8rem;
-    color: var(--text-muted);
-    font-weight: 500;
-    justify-self: end;
-    align-self: center;
-  }
-
-  .ledger-row span:nth-child(5) {
-    grid-area: delete;
-    justify-self: end;
-    align-self: center;
-  }
-
-  .btn-delete {
-    width: 32px;
-    height: 32px;
-    font-size: 1.1rem;
-    background: rgba(244, 63, 94, 0.12);
-    color: var(--accent-danger);
-    border-radius: 6px;
-  }
-
-  .btn-delete:active {
-    transform: scale(0.92);
-    background: rgba(244, 63, 94, 0.25);
-  }
-}
-
 /* Spending Analytics & Month-Wise Breakdown Styles */
 .chart-card {
   display: flex;
@@ -1238,11 +1161,14 @@ select option {
 
 .ledger-header-row,
 .ledger-row {
-  grid-template-columns: minmax(0, 1.5fr) minmax(76px, 0.75fr) minmax(90px, 0.9fr) minmax(90px, 0.9fr) minmax(95px, 1fr) 64px;
-  gap: 0.45rem;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 1fr) 56px;
+  gap: 0.35rem;
 }
 
 .tx-payment-cell {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--text-secondary);
   font-size: 0.82rem;
   white-space: nowrap;
@@ -1257,59 +1183,6 @@ select option {
   opacity: 0.65;
   cursor: wait;
   transform: none;
-}
-
-@media (max-width: 768px) {
-  .ledger-row {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      "desc desc amount"
-      "tag method date"
-      "actions actions actions";
-    row-gap: 0.45rem;
-  }
-
-  .ledger-row .tx-desc-cell {
-    grid-area: desc;
-  }
-
-  .ledger-row .tx-category-cell {
-    grid-area: tag;
-  }
-
-  .ledger-row .tx-payment-cell {
-    grid-area: method;
-    font-size: 0.75rem;
-    justify-self: center;
-  }
-
-  .ledger-row .tx-date-cell {
-    grid-area: date;
-    justify-self: end;
-  }
-
-  .ledger-row .tx-amount-cell {
-    grid-area: amount;
-  }
-
-  .ledger-row .row-actions {
-    grid-area: actions;
-    justify-self: end;
-  }
-}
-
-@media (max-width: 380px) {
-  .ledger-row {
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas:
-      "desc amount"
-      "tag date"
-      "method actions";
-  }
-
-  .ledger-row .tx-payment-cell {
-    justify-self: start;
-  }
 }
 
 .transaction-form {
@@ -1389,27 +1262,56 @@ select option {
   font-size: 0.88rem;
 }
 
-.ledger-row .row-actions {
-  grid-area: actions;
-}
-
 @media (max-width: 768px) {
+  .ledger-header-row {
+    display: none;
+  }
+
   .ledger-row {
-    grid-template-columns: minmax(0, 1fr) max-content max-content 56px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content 56px;
     grid-template-areas:
       "desc desc amount amount"
       "tag method date actions";
     column-gap: 0.4rem;
-    row-gap: 0.35rem;
-    padding: 0.65rem 0.6rem;
-    margin-bottom: 0.35rem;
+    row-gap: 0.1rem;
+    padding: 0.3rem 0.55rem;
+    margin-bottom: 0.25rem;
+  }
+
+  .ledger-row .tx-desc-cell {
+    font-size: 0.88rem;
+  }
+
+  .ledger-row .tx-amount-cell {
+    font-size: 0.9rem;
+  }
+
+  .ledger-row .tx-category-cell {
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .ledger-row .tx-category-cell .tag {
+    max-width: 100%;
+    overflow: hidden;
+    padding: 0.08rem 0.4rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.68rem;
+    line-height: 1.2;
   }
 
   .ledger-row .tx-payment-cell {
     justify-self: start;
+    font-size: 0.72rem;
+  }
+
+  .ledger-row .tx-date-cell {
+    font-size: 0.72rem;
   }
 
   .ledger-row .row-actions {
+    grid-area: actions;
     justify-self: end;
     gap: 0;
   }
@@ -1418,6 +1320,11 @@ select option {
     width: 25px;
     height: 25px;
   }
+
+  .ledger-row .btn-delete {
+    background: #fae9e5;
+    color: var(--accent-danger);
+  }
 }
 
 @media (max-width: 380px) {
@@ -1425,12 +1332,6 @@ select option {
     gap: 0.5rem;
   }
 
-  .ledger-row {
-    grid-template-columns: minmax(0, 1fr) max-content max-content 52px;
-    grid-template-areas:
-      "desc desc amount amount"
-      "tag method date actions";
-  }
 }
 
 .category-donut-box {
