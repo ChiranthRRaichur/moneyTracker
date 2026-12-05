@@ -465,7 +465,7 @@ select option {
 
 .ledger-header-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 1fr) 56px;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 1fr) 56px;
   gap: 0.35rem;
   padding: 0.75rem 1rem;
   font-size: 0.8rem;
@@ -485,7 +485,7 @@ select option {
 
 .ledger-row {
   display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 1fr) 56px;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 1fr) 56px;
   gap: 0.35rem;
   padding: 0.85rem 1rem;
   align-items: center;
@@ -504,6 +504,34 @@ select option {
   white-space: nowrap;
   font-weight: 500;
   color: var(--text-primary);
+}
+
+.tx-description-group {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.tx-description-group .tx-desc-cell {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.tx-payment-cell {
+  flex: 0 0 auto;
+  max-width: 84px;
+  overflow: hidden;
+  padding: 0.12rem 0.4rem;
+  border: 1px solid #dfe8df;
+  border-radius: 999px;
+  background: #f0f5ef;
+  color: #536b59;
+  font-size: 0.68rem;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .tag {
@@ -1161,22 +1189,8 @@ select option {
 
 .ledger-header-row,
 .ledger-row {
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.8fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 1fr) 56px;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 0.8fr) minmax(0, 0.9fr) minmax(0, 1fr) 56px;
   gap: 0.35rem;
-}
-
-.tx-payment-cell {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--text-secondary);
-  font-size: 0.82rem;
-  white-space: nowrap;
-}
-
-.tx-payment-cell.not-recorded {
-  color: var(--text-muted);
-  font-size: 0.75rem;
 }
 
 .btn-primary:disabled {
@@ -1268,10 +1282,10 @@ select option {
   }
 
   .ledger-row {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) max-content 56px;
+    grid-template-columns: minmax(0, 1fr) max-content max-content 56px;
     grid-template-areas:
       "desc desc amount amount"
-      "tag method date actions";
+      "tag date actions actions";
     column-gap: 0.4rem;
     row-gap: 0.1rem;
     padding: 0.3rem 0.55rem;
@@ -1282,11 +1296,24 @@ select option {
     font-size: 0.88rem;
   }
 
+  .ledger-row .tx-description-group {
+    grid-area: desc;
+  }
+
+  .ledger-row .tx-payment-cell {
+    max-width: 72px;
+    padding: 0.08rem 0.32rem;
+    font-size: 0.64rem;
+  }
+
   .ledger-row .tx-amount-cell {
+    grid-area: amount;
+    justify-self: end;
     font-size: 0.9rem;
   }
 
   .ledger-row .tx-category-cell {
+    grid-area: tag;
     min-width: 0;
     overflow: hidden;
   }
@@ -1301,12 +1328,9 @@ select option {
     line-height: 1.2;
   }
 
-  .ledger-row .tx-payment-cell {
-    justify-self: start;
-    font-size: 0.72rem;
-  }
-
   .ledger-row .tx-date-cell {
+    grid-area: date;
+    justify-self: end;
     font-size: 0.72rem;
   }
 

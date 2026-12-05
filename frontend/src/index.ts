@@ -1636,13 +1636,13 @@ function updateUI() {
     const amountPrefix = t.type === "income" ? "+" : "-";
     const tagClass = `tag-${t.category.toLowerCase().replace(/[^a-z0-9]/g, "")}`;
     const formattedDateStr = formatDate(t.date);
-    const paymentMethod = t.payment_method || "Not recorded";
-
     return `
       <div class="ledger-row" data-id="${t.id}">
-        <span class="tx-desc-cell">${t.description}</span>
+        <span class="tx-description-group">
+          <span class="tx-desc-cell">${t.description}</span>
+          ${t.payment_method ? `<span class="tx-payment-cell" title="Paid with ${t.payment_method}">${t.payment_method}</span>` : ""}
+        </span>
         <span class="tx-category-cell"><span class="tag ${tagClass}">${t.category}</span></span>
-        <span class="tx-payment-cell${t.payment_method ? "" : " not-recorded"}">${paymentMethod}</span>
         <span class="tx-date-cell">${formattedDateStr}</span>
         <span class="tx-amount-cell ${amountClass} text-right">${amountPrefix}₹${t.amount.toFixed(2)}</span>
         <span class="row-actions">

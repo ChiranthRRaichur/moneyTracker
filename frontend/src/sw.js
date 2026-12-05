@@ -1,4 +1,4 @@
-const CACHE_NAME = "aura-money-cache-v5";
+const CACHE_NAME = "aura-money-cache-v6";
 const ASSETS = [
   "./",
   "./index.html",
