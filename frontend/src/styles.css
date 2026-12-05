@@ -425,6 +425,30 @@ select option {
   align-items: center;
 }
 
+.ledger-search-row {
+  width: 100%;
+}
+
+.ledger-search-row input {
+  width: 100%;
+  min-width: 0;
+  padding: 0.6rem 0.8rem;
+  background: #fbfbf9;
+  border-color: var(--border-glass);
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 /* Transaction Ledger Layout and Stretch */
 .history-card {
   flex: 1;
@@ -1294,30 +1318,37 @@ select option {
 
 .quick-entry-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(120px, 0.38fr);
-  gap: 0.75rem;
-  align-items: end;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem 0.75rem;
+  align-items: start;
 }
 
 .quick-entry-row .form-group {
   min-width: 0;
+  gap: 0.35rem;
 }
 
 .category-suggestion {
   color: var(--text-muted);
-  font-size: 0.7rem;
-  line-height: 1.25;
+  font-size: 0.68rem;
+  font-weight: 500;
+  max-width: 55%;
+  overflow: hidden;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.quick-payment {
-  grid-column: 1 / -1;
-  max-width: 220px;
+.description-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem;
 }
 
-.optional-label {
-  color: var(--text-muted);
-  font-size: 0.7rem;
-  font-weight: 400;
+.quick-payment,
+.quick-date {
+  grid-column: span 1;
 }
 
 .transaction-details {
@@ -1350,10 +1381,55 @@ select option {
   width: 100%;
 }
 
+.quick-entry-row input,
+.quick-entry-row select {
+  width: 100%;
+  min-width: 0;
+  padding: 0.65rem 0.7rem;
+  font-size: 0.88rem;
+}
+
+.ledger-row .row-actions {
+  grid-area: actions;
+}
+
+@media (max-width: 768px) {
+  .ledger-row {
+    grid-template-columns: minmax(0, 1fr) max-content max-content 56px;
+    grid-template-areas:
+      "desc desc amount amount"
+      "tag method date actions";
+    column-gap: 0.4rem;
+    row-gap: 0.35rem;
+    padding: 0.65rem 0.6rem;
+    margin-bottom: 0.35rem;
+  }
+
+  .ledger-row .tx-payment-cell {
+    justify-self: start;
+  }
+
+  .ledger-row .row-actions {
+    justify-self: end;
+    gap: 0;
+  }
+
+  .ledger-row .btn-action-icon {
+    width: 25px;
+    height: 25px;
+  }
+}
+
 @media (max-width: 380px) {
   .quick-entry-row {
-    grid-template-columns: minmax(0, 1fr) minmax(105px, 0.42fr);
     gap: 0.5rem;
+  }
+
+  .ledger-row {
+    grid-template-columns: minmax(0, 1fr) max-content max-content 52px;
+    grid-template-areas:
+      "desc desc amount amount"
+      "tag method date actions";
   }
 }
 

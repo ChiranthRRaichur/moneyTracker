@@ -116,6 +116,7 @@ let selectedYearMonth: string = "";
 let monthlyAnalytics: MonthlyAnalyticsResponse | null = null;
 let filteredMonth: string | null = null;
 let filteredCategory: string | null = null;
+let ledgerSearchQuery = "";
 let currentPage = 1;
 const itemsPerPage = 8;
 let chatHistory: { role: "user" | "assistant"; content: string }[] = [];
@@ -166,6 +167,7 @@ const txDateInput = document.getElementById("tx-date") as HTMLInputElement;
 const btnDateToday = document.getElementById("btn-date-today") as HTMLButtonElement;
 
 const ledgerListEl = document.getElementById("ledger-list") as HTMLDivElement;
+const ledgerSearchInput = document.getElementById("ledger-search") as HTMLInputElement;
 const ledgerFilterBadge = document.getElementById("ledger-filter-badge") as HTMLSpanElement;
 const btnClearFilters = document.getElementById("btn-clear-filters") as HTMLButtonElement;
 
@@ -305,7 +307,7 @@ function inferCategory(description: string): string {
 function updateCategorySuggestion(): void {
   const description = txDescriptionInput.value.trim();
   if (!description) {
-    txCategorySuggestion.textContent = "Category auto-detected as you type";
+    txCategorySuggestion.textContent = "Auto category";
     return;
   }
 
@@ -331,7 +333,7 @@ const setDefaultDate = () => {
     ? savedDate
     : formatLocalDate(new Date());
   const savedPaymentMethod = localStorage.getItem(LAST_PAYMENT_METHOD_KEY);
-  if (savedPaymentMethod) txPaymentMethodSelect.value = savedPaymentMethod;
+  if (savedPaymentMethod !== null) txPaymentMethodSelect.value = savedPaymentMethod;
   const savedType = localStorage.getItem(LAST_TRANSACTION_TYPE_KEY);
   if (savedType === "income" || savedType === "expense") txTypeSelect.value = savedType;
   const savedCategory = localStorage.getItem(LAST_TRANSACTION_CATEGORY_KEY);
@@ -1578,13 +1580,18 @@ function updateUI() {
   if (filteredCategory) {
     displayedTransactions = displayedTransactions.filter(t => t.category === filteredCategory);
   }
+  if (ledgerSearchQuery) {
+    const query = ledgerSearchQuery.toLocaleLowerCase();
+    displayedTransactions = displayedTransactions.filter(t => t.description.toLocaleLowerCase().includes(query));
+  }
 
   // Update Ledger Filter Indicator
-  if (filteredMonth || filteredCategory) {
+  if (filteredMonth || filteredCategory || ledgerSearchQuery) {
     ledgerFilterBadge.style.display = "inline-flex";
     let filterText = "Filtered: ";
     if (filteredMonth) filterText += formatMonthYear(filteredMonth);
     if (filteredCategory) filterText += `${filteredMonth ? " • " : ""}${filteredCategory}`;
+    if (ledgerSearchQuery) filterText += `${filteredMonth || filteredCategory ? " • " : ""}"${ledgerSearchQuery}"`;
     ledgerFilterBadge.innerText = filterText;
     btnClearFilters.style.display = "inline-block";
   } else {
@@ -1608,9 +1615,10 @@ function updateUI() {
   }
 
   if (displayedTransactions.length === 0) {
+    const hasFilters = filteredMonth || filteredCategory || ledgerSearchQuery;
     ledgerListEl.innerHTML = `
       <div class="ledger-empty">
-        <p>${filteredMonth || filteredCategory ? "No transactions found matching the selected filter." : "No transactions logged yet. Add one above to get started!"}</p>
+        <p>${hasFilters ? "No transactions found matching your search and filters." : "No transactions logged yet. Add one above to get started!"}</p>
       </div>
     `;
     return;
@@ -1931,9 +1939,17 @@ btnFilterLedgerMonth.addEventListener("click", () => {
 btnClearFilters.addEventListener("click", () => {
   filteredMonth = null;
   filteredCategory = null;
+  ledgerSearchQuery = "";
+  ledgerSearchInput.value = "";
   currentPage = 1;
   updateUI();
   showNotification("Filters cleared. Showing all transactions.", "success");
+});
+
+ledgerSearchInput.addEventListener("input", () => {
+  ledgerSearchQuery = ledgerSearchInput.value.trim();
+  currentPage = 1;
+  updateUI();
 });
 
 // AI Coach Month Analysis Button
@@ -2034,6 +2050,7 @@ if (btnPrevPage && btnNextPage) {
     const displayedCount = transactions.filter(t => {
       if (filteredMonth && (!t.date || !t.date.startsWith(filteredMonth))) return false;
       if (filteredCategory && t.category !== filteredCategory) return false;
+      if (ledgerSearchQuery && !t.description.toLocaleLowerCase().includes(ledgerSearchQuery.toLocaleLowerCase())) return false;
       return true;
     }).length;
     const totalPages = Math.ceil(displayedCount / itemsPerPage) || 1;

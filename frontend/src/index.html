@@ -86,29 +86,38 @@
           <form id="transaction-form" class="transaction-form">
             <div class="quick-entry-row">
               <div class="form-group quick-description">
-                <label for="tx-description">Description</label>
+                <div class="description-label-row">
+                  <label for="tx-description">Description</label>
+                  <span id="tx-category-suggestion" class="category-suggestion" aria-live="polite">Auto category</span>
+                </div>
                 <input type="text" id="tx-description" placeholder="What did you spend on?" required autocomplete="off" autofocus>
-                <span id="tx-category-suggestion" class="category-suggestion" aria-live="polite">Suggested category: Other</span>
               </div>
               <div class="form-group quick-amount">
                 <label for="tx-amount">Amount (₹)</label>
                 <input type="number" id="tx-amount" step="0.01" min="0.01" placeholder="0.00" required>
               </div>
               <div class="form-group quick-payment">
-                <label for="tx-payment-method">Paid with <span class="optional-label">optional</span></label>
+                <label for="tx-payment-method">Paid with</label>
                 <select id="tx-payment-method">
                   <option value="">Not set</option>
-                  <option value="UPI">UPI</option>
+                  <option value="UPI" selected>UPI</option>
                   <option value="Cash">Cash</option>
                   <option value="Debit Card">Debit card</option>
                   <option value="Credit Card">Credit card</option>
                   <option value="Other">Other</option>
                 </select>
               </div>
+              <div class="form-group quick-date">
+                <div class="date-label-row">
+                  <label for="tx-date">Date</label>
+                  <button type="button" class="btn-text" id="btn-date-today">Today</button>
+                </div>
+                <input type="date" id="tx-date" required>
+              </div>
             </div>
 
             <details class="transaction-details">
-              <summary>More details <span>Date, type & category</span></summary>
+              <summary>More details <span>Type & category</span></summary>
               <div class="form-row">
                 <div class="form-group">
                   <label for="tx-type">Type</label>
@@ -129,13 +138,6 @@
                     <option value="Other">Other</option>
                   </select>
                 </div>
-                <div class="form-group">
-                  <div class="date-label-row">
-                    <label for="tx-date">Date</label>
-                    <button type="button" class="btn-text" id="btn-date-today">Today</button>
-                  </div>
-                  <input type="date" id="tx-date" required>
-                </div>
               </div>
             </details>
 
@@ -153,6 +155,10 @@
               <span id="ledger-filter-badge" class="filter-badge" style="display: none;"></span>
             </div>
             <button id="btn-clear-filters" class="btn-text" style="display: none;">✕ Clear Filter</button>
+          </div>
+          <div class="ledger-search-row">
+            <label class="sr-only" for="ledger-search">Search transactions by description</label>
+            <input type="search" id="ledger-search" placeholder="Search descriptions…" autocomplete="off">
           </div>
           <div class="ledger-container">
             <div class="ledger-header-row">
